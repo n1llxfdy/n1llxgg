@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/:nombre([0-9]+\\.[a-z]{3,4})",
+      "destination": "/api/ver?n=:nombre"
+    }
+  ]
+}
