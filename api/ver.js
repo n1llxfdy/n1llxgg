@@ -5,7 +5,7 @@ const noExiste = () => new Response("No existe", { status: 404 });
 export async function GET(req) {
   const u = new URL(req.url);
   const nombre = u.searchParams.get("n") || u.pathname.slice(1);
-  if (!/^\d+\.(png|jpg|gif|webp)$/.test(nombre)) return noExiste();
+  if (!/^([a-z0-9]{8}|\d+)\.(png|jpg|gif|webp)$/.test(nombre)) return noExiste();
   let info;
   try {
     info = await head(`f/${nombre}`);

@@ -1,4 +1,5 @@
-import { put, get, del, list } from "@vercel/blob";
+import { put, get, del } from "@vercel/blob";
+import { randomInt } from "node:crypto";
 
 const PARTE = 3 * 1024 * 1024;
 const MAX = 25 * 1024 * 1024;
@@ -12,6 +13,10 @@ function tipo(b) {
   if (txt(0, 4) === "RIFF" && txt(8, 4) === "WEBP") return ["webp", "image/webp"];
   return null;
 }
+
+// Código aleatorio de 8 caracteres (a-z, 0-9): 36^8 = 2.8 billones de combinaciones
+const ALFABETO = "abcdefghijklmnopqrstuvwxyz0123456789";
+const codigo = () => Array.from({ length: 8 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("");
 
 const error = (mensaje, status = 400) => Response.json({ error: mensaje }, { status });
 
@@ -42,26 +47,17 @@ export async function POST(req) {
   const archivo = Buffer.concat(partes);
   const t = tipo(archivo.subarray(0, 16));
   if (!t || archivo.length > MAX) return error("Archivo no permitido o muy grande", 413);
-  const numero = await apartarNumero();
-  const nombre = `${numero}.${t[0]}`;
-  await put(`f/${nombre}`, archivo, { access: "public", contentType: t[1] });
-  await del(Array.from({ length: total }, (_, n) => pedazo(n)));
-  return Response.json({ url: `${new URL(req.url).origin}/${nombre}` });
-}
-
-async function apartarNumero() {
-  let mayor = 0, cursor;
-  do {
-    const pagina = await list({ prefix: "n/", cursor });
-    for (const b of pagina.blobs) mayor = Math.max(mayor, Number(b.pathname.slice(2)) || 0);
-    cursor = pagina.hasMore ? pagina.cursor : undefined;
-  } while (cursor);
-  for (let n = mayor + 1; n <= mayor + 20; n++) {
+  let nombre;
+  for (let i = 0; ; i++) {
+    nombre = `${codigo()}.${t[0]}`;
     try {
-      await put(`n/${n}`, "ocupado", { access: "public", allowOverwrite: false });
-      return n;
+      await put(`f/${nombre}`, archivo, { access: "public", contentType: t[1], allowOverwrite: false });
+      break;
     } catch (e) {
-      if (n === mayor + 20) throw e;
+      // Solo se reintenta si el nombre ya existía (casi imposible); cualquier otro error se propaga
+      if (i >= 4 || !/already exists/i.test(e?.message || "")) throw e;
     }
   }
+  await del(Array.from({ length: total }, (_, n) => pedazo(n)));
+  return Response.json({ url: `${new URL(req.url).origin}/${nombre}` });
 }
